@@ -69,3 +69,15 @@ release ────── evidence-gate (release must carry release-evidence.md
 | `production` | required (different person) | Production workspace values only |
 
 Rotation: the Stage client secret is rotated in Developer Console → OAuth Server-to-Server, then updated in `stage` and `stage-deploy` together. `WELCOME_CUSTOMER_KEY_SECRET` rotation orphans existing history lookups, so it's a planned migration, not routine.
+
+## Rollback (Stage)
+
+1. Pick the last good commit on `main` (a merge commit whose Deploy to Stage run succeeded).
+2. GitHub → Actions → **Deploy to Stage** → **Run workflow**, branch `main`, `ref` = that SHA.
+3. The reviewer approves `stage-deploy`. Validate and deploy both check out `ref`.
+4. Verify on Stage (deployed action code, a smoke-test customer if behaviour changed).
+5. To restore, run the workflow again with `ref` empty (head of `main`), or merge a fix.
+
+Keep `metadata.version` in mind: rolling back to a lower version than the installed app makes the
+post-app-deploy hook plan a downgrade. Rolling back within one version only redeploys code.
+The delivery-history unique index stays in the database across rollbacks.

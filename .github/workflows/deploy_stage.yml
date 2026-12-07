@@ -6,6 +6,14 @@ on:
   push:
     branches:
       - main
+  # Rollback: Actions -> Deploy to Stage -> Run workflow (branch main) with an older commit in `ref`.
+  # Leave `ref` empty to redeploy the head of main. stage-deploy approval still applies.
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA to deploy (empty = head of main)
+        required: false
+        default: ''
 
 
 permissions:
@@ -21,6 +29,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Use Node.js 24
@@ -93,6 +102,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: Use Node.js 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
