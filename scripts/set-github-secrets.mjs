@@ -71,5 +71,18 @@ for (const [environment, secrets] of [['stage', stage], ['stage-deploy', stageDe
     else { console.log(`FAILED   ${environment}/${name}: ${(result.stderr || '').split('\n')[0]}`); failed++; }
   }
 }
-console.log(failed ? `${failed} secret(s) missing or failed.` : 'All secrets set.');
+// Display names the post-app-deploy hook needs; not secret, so set as environment variables.
+const stageDeployVars = {
+  AIO_PROJECT_ORG_NAME: project.org?.name,
+  AIO_PROJECT_TITLE: project.title,
+  AIO_PROJECT_WORKSPACE_TITLE: workspace.title,
+};
+for (const [name, value] of Object.entries(stageDeployVars)) {
+  if (!value) { console.log(`MISSING  stage-deploy/${name} (variable)`); failed++; continue; }
+  if (dryRun) { console.log(`ready    stage-deploy/${name} (variable) = ${value}`); continue; }
+  const result = spawnSync('gh', ['variable', 'set', name, '--env', 'stage-deploy', '--repo', REPO], { input: value, encoding: 'utf8' });
+  if (result.status === 0) console.log(`set      stage-deploy/${name} (variable)`);
+  else { console.log(`FAILED   stage-deploy/${name}: ${(result.stderr || '').split('\n')[0]}`); failed++; }
+}
+console.log(failed ? `${failed} secret(s)/variable(s) missing or failed.` : 'All secrets and variables set.');
 process.exit(failed ? 1 : 0);
