@@ -1,4 +1,7 @@
 application:
+  hooks:
+    # aio app test runs this instead of jest (repo uses node --test).
+    test: echo "create-indexes uses lib/delivery-history.js, covered by test:actions."
   runtimeManifest:
     # Database Storage for welcome-delivery history. Region is fixed: changing it means delete + re-provision.
     database:

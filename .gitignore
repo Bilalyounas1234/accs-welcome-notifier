@@ -15,3 +15,4 @@ workspace.json
 *.key
 console.json
 .aws.tmp.creds.json
+.parcel-cache/

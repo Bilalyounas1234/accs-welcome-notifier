@@ -5,6 +5,8 @@ hooks:
   pre-app-build: EXTENSION=backend-ui/2 npx aio-commerce-lib-app hooks pre-app-build
   pre-app-dev: EXTENSION=backend-ui/2 npx aio-commerce-lib-app hooks pre-app-dev
   pre-app-run: EXTENSION=backend-ui/2 npx aio-commerce-lib-app hooks pre-app-run
+  # aio app test runs this instead of jest (repo uses node --test). Hand-maintained.
+  test: npm run -s test:admin-ui
 
 operations:
   view:

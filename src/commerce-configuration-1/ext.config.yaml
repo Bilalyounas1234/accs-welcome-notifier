@@ -1,6 +1,8 @@
 # The [pre-app-build] hooks are auto-generated. Do not remove or manually edit.
 hooks:
   pre-app-build: EXTENSION=configuration/1 npx aio-commerce-lib-app hooks pre-app-build
+  # aio app test runs this instead of jest (repo uses node --test). Hand-maintained.
+  test: echo "Generated App Management actions only; no hand-written code to unit test."
 
 operations:
   # These worker processes definitions are auto-generated. Do not remove or manually edit.

@@ -31,7 +31,9 @@
     "test": "node --test \"src/**/__tests__/*.test.js\"",
     "postinstall": "npx aio-commerce-lib-app hooks postinstall",
     "typecheck:web-src": "tsc --noEmit -p src/commerce-backend-ui-2/web-src/tsconfig.json",
-    "scan:secrets": "bash scripts/secret-scan.sh"
+    "scan:secrets": "bash scripts/secret-scan.sh",
+    "test:actions": "node --test \"src/commerce-extensibility-1/**/__tests__/*.test.js\"",
+    "test:admin-ui": "node --test \"src/commerce-backend-ui-2/__tests__/*.test.js\""
   },
   "imports": {
     "#app.commerce.config": "./src/commerce-extensibility-1/.generated/app.commerce.config.js",
