@@ -2,7 +2,7 @@ import { initialize, getConfigurationByKey, byCodeAndLevel } from '@adobe/aio-co
 import schema from '../../../commerce-configuration-1/.generated/configuration-schema.json' with { type: 'json' };
 import { notifyWelcome } from './aisense-client.js';
 import {
-  STATUS, ERROR_CATEGORY, attemptId, customerKey, categorizeError, isDuplicateKeyError, openHistory, parseCustomerId,
+  STATUS, ERROR_CATEGORY, attemptId, customerKey, categorizeError, ensureIndexes, isDuplicateKeyError, openHistory, parseCustomerId,
 } from '../lib/delivery-history.js';
 
 export const DEFAULT_CAPTURE_URL = 'https://aisenseapi.com/services/v1/webhook_capture';
@@ -58,9 +58,13 @@ export function createMain({
   selector = byCodeAndLevel,
   notify = notifyWelcome,
   history = openHistory,
+  indexes = ensureIndexes,
   now = () => new Date(),
   logger = console,
 } = {}) {
+  // Dedup depends on the unique attempt_id index, so create it before the first insert.
+  // createIndex is idempotent; it runs once per warm container and again after a failure.
+  let indexesReady = false;
   return async function main(params) {
     const customer = readNewCustomer(params?.data?.value);
     if (!customer) return skipped();
@@ -85,6 +89,17 @@ export function createMain({
     }
 
     const { collection } = store;
+    if (!indexesReady) {
+      try {
+        await indexes(collection);
+        indexesReady = true;
+      } catch (error) {
+        // Fail closed: without the unique index two concurrent deliveries could both send.
+        logger.error({ operation: 'ensure_history_indexes', errorType: error?.name ?? 'Error', statusCode: error?.httpStatusCode ?? null });
+        await store.close?.();
+        return { statusCode: 500, body: { error: 'history_unavailable' } };
+      }
+    }
     const finish = (fields) => collection.updateOne(
       { attempt_id: attempt },
       { $set: { ...fields, completed_at: now().toISOString() } },

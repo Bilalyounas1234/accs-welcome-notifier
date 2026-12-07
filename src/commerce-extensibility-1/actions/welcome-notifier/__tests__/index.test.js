@@ -134,3 +134,28 @@ test('toIsoUtc normalises Commerce timestamps', () => {
   assert.equal(toIsoUtc('2026-01-01T12:00:00Z'), '2026-01-01T12:00:00.000Z');
   assert.equal(toIsoUtc('nope'), null);
 });
+
+test('Commerce double save delivered concurrently on a fresh database sends one welcome', async () => {
+  // Stage 2026-12-07: no unique index existed, both deliveries inserted and both sent.
+  const ctx = harness({ store: fakeHistory() });
+  const results = await Promise.all([
+    ctx.main(event(value({ updated_at: stamp }))),
+    ctx.main(event(value({ updated_at: '2026-01-01 12:00:01' }))),
+  ]);
+  const captured = results.filter((r) => r.body.capture_id);
+  const duplicates = results.filter((r) => r.body.reason === 'duplicate');
+  assert.equal(captured.length, 1);
+  assert.equal(duplicates.length, 1);
+  assert.equal(ctx.calls.length, 2, 'one capture POST + one update POST');
+  assert.equal(ctx.store.collection.docs.length, 1);
+  assert.ok(ctx.store.collection.indexes.some((i) => i.options.unique && 'attempt_id' in i.spec));
+});
+
+test('index creation failure fails closed without sending', async () => {
+  const failIndex = Object.assign(new Error('conflict'), { name: 'DbError', httpStatusCode: 409 });
+  const ctx = harness({ store: fakeHistory({ failIndex }) });
+  assert.deepEqual(await ctx.main(event()), { statusCode: 500, body: { error: 'history_unavailable' } });
+  assert.equal(ctx.calls.length, 0);
+  assert.equal(ctx.store.collection.docs.length, 0);
+  assert.equal(ctx.store.closed, 1);
+});

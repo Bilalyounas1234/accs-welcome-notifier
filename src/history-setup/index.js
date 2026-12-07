@@ -1,8 +1,9 @@
 import { ensureIndexes, openHistory } from '../commerce-extensibility-1/actions/lib/delivery-history.js';
 
 /**
- * One-off setup: creates the delivery-history indexes. Safe to run again (createIndex is idempotent).
- * Non-web; invoke after the first Stage deploy:
+ * Creates the delivery-history indexes. Safe to run again (createIndex is idempotent).
+ * The welcome-notifier handler also ensures them before its first insert, so this is only
+ * needed to create or check them ahead of traffic:
  *   aio runtime action invoke welcome-history-setup/create-indexes --result
  */
 export async function main(params) {
