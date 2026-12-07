@@ -1,4 +1,4 @@
-name: AIO App CI
+name: Deploy to Production
 
 # Hardened from `aio app add ci`. See docs/CI-HARDENING-PLAN.md.
 # Production: requires the `production` environment reviewer. NOT executed in Lab 10.
