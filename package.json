@@ -8,6 +8,8 @@
     "@adobe/aio-commerce-lib-app": "^2.0.0",
     "@adobe/aio-commerce-lib-config": "^1.10.0",
     "@adobe/aio-commerce-sdk": "^2.1.1",
+    "@adobe/aio-lib-core-auth": "^1.2.0",
+    "@adobe/aio-lib-db": "^1.1.0",
     "@ljharb/tsconfig": "^0.2.3",
     "@react-spectrum/s2": "^1.5.1",
     "react": "^19.2.7",
@@ -26,7 +28,7 @@
   "scripts": {
     "typecheck:actions": "tsc --noEmit -p tsconfig.json",
     "typecheck": "npm run typecheck:actions && npm run typecheck:web-src",
-    "test": "node --test src/commerce-extensibility-1/actions/welcome-notifier/__tests__/*.test.js",
+    "test": "node --test \"src/**/__tests__/*.test.js\"",
     "postinstall": "npx aio-commerce-lib-app hooks postinstall",
     "typecheck:web-src": "tsc --noEmit -p src/commerce-backend-ui-2/web-src/tsconfig.json"
   },

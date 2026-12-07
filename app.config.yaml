@@ -1,3 +1,20 @@
+application:
+  runtimeManifest:
+    # Database Storage for welcome-delivery history. Region is fixed: changing it means delete + re-provision.
+    database:
+      auto-provision: true
+      region: apac
+    packages:
+      welcome-history-setup:
+        license: Apache-2.0
+        actions:
+          create-indexes:
+            function: src/history-setup/index.js
+            web: "no"
+            runtime: nodejs:24
+            annotations:
+              include-ims-credentials: true
+
 extensions:
   # This extension is required for app management. Do not remove.
   commerce/extensibility/1:

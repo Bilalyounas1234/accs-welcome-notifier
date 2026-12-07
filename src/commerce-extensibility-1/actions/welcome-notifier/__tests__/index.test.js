@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMain, DEFAULT_CAPTURE_URL } from '../index.js';
+import { createMain, DEFAULT_CAPTURE_URL, toIsoUtc } from '../index.js';
 import { notifyWelcome } from '../aisense-client.js';
+import { fakeHistory, SECRET } from '../../lib/__tests__/fake-history.js';
 
 const stamp = '2026-01-01 12:00:00';
-const event = (value = { email: 'customer@example.org', created_at: stamp, updated_at: stamp }) => ({ data: { value } });
-const logger = { error() {}, warn() {} };
+const EMAIL = 'customer@example.org';
+const value = (overrides = {}) => ({ entity_id: '1001', email: EMAIL, created_at: stamp, updated_at: stamp, ...overrides });
+const event = (v = value()) => ({ WELCOME_CUSTOMER_KEY_SECRET: SECRET, data: { value: v } });
+const silent = { error() {}, warn() {} };
 
-function harness(configValue) {
+function harness({ configValue, store = fakeHistory(), notify, logger = silent } = {}) {
   const calls = [];
   let reads = 0;
   const init = async ({ schema }) => assert.equal(schema[0].name, 'aisenseWebhookCaptureUrl');
@@ -23,48 +26,111 @@ function harness(configValue) {
       ? { ok: true, json: async () => ({ capture_id: 'cap-42', update_url: 'https://example.org/updates/42' }) }
       : { ok: true };
   };
-  const main = createMain({ init, read, selector: (code, level) => ({ code, level }), notify: (data) => notifyWelcome(data, { fetchImpl, logger }), logger });
-  return { main, calls, get reads() { return reads; } };
+  const main = createMain({
+    init, read, selector: (code, level) => ({ code, level }),
+    notify: notify ?? ((data) => notifyWelcome(data, { fetchImpl, logger: silent })),
+    history: store.open, logger,
+  });
+  return { main, calls, store, get reads() { return reads; } };
 }
 
-test('new customer uses default and sends the original event timestamp', async () => {
+test('new customer is notified and recorded as delivered without PII', async () => {
   const ctx = harness();
   assert.deepEqual(await ctx.main(event()), { statusCode: 200, body: { capture_id: 'cap-42' } });
   assert.equal(ctx.calls[0].url, DEFAULT_CAPTURE_URL);
   assert.equal(ctx.calls[1].url, 'https://example.org/updates/42');
-  assert.deepEqual(JSON.parse(ctx.calls[1].options.body), { email: 'customer@example.org', created_at: stamp });
+  assert.deepEqual(JSON.parse(ctx.calls[1].options.body), { email: EMAIL, created_at: stamp });
+  const [doc] = ctx.store.collection.docs;
+  assert.equal(doc.status, 'delivered');
+  assert.equal(doc.capture_id, 'cap-42');
+  assert.equal(doc.event_at, '2026-01-01T12:00:00.000Z');
+  assert.match(doc.customer_key, /^[0-9a-f]{64}$/);
+  assert.match(doc.attempt_id, /^[0-9a-f]{64}$/);
+  const stored = JSON.stringify(ctx.store.collection.docs);
+  assert.ok(!stored.includes(EMAIL) && !stored.includes('1001'), 'no email or raw customer ID persisted');
+  assert.equal(ctx.store.closed, 1);
+});
+
+test('Commerce double save (updated_at 1 s later) and I/O redelivery send exactly one welcome', async () => {
+  const ctx = harness();
+  const first = await ctx.main(event(value({ updated_at: '2026-01-01 12:00:01' })));
+  const second = await ctx.main(event());
+  const redelivery = await ctx.main(event());
+  assert.equal(first.body.capture_id, 'cap-42');
+  assert.deepEqual(second, { statusCode: 200, body: { skipped: true, reason: 'duplicate' } });
+  assert.deepEqual(redelivery, second);
+  assert.equal(ctx.calls.length, 2, 'one session + one notification');
+  assert.equal(ctx.store.collection.docs.length, 1);
+});
+
+test('a failed attempt is retried on redelivery and the retry is counted', async () => {
+  let fail = true;
+  const store = fakeHistory();
+  const notify = async () => { if (fail) throw Object.assign(new Error('x'), { statusCode: 503 }); return { capture_id: 'cap-7' }; };
+  const ctx = harness({ store, notify });
+  assert.deepEqual(await ctx.main(event()), { statusCode: 502, body: { error: 'notification_failed' } });
+  assert.equal(store.collection.docs[0].status, 'failed');
+  assert.equal(store.collection.docs[0].error_category, 'upstream_5xx');
+  fail = false;
+  assert.deepEqual(await ctx.main(event()), { statusCode: 200, body: { capture_id: 'cap-7' } });
+  assert.equal(store.collection.docs[0].status, 'delivered');
+  assert.equal(store.collection.docs[0].retries, 1);
 });
 
 test('merchant override controls capture session endpoint', async () => {
-  const ctx = harness('https://merchant.example/capture');
+  const ctx = harness({ configValue: 'https://merchant.example/capture' });
   assert.equal((await ctx.main(event())).body.capture_id, 'cap-42');
   assert.equal(ctx.calls[0].url, 'https://merchant.example/capture');
 });
 
-test('updates and invalid payloads skip before config reads or outbound HTTP', async () => {
+test('updates and invalid payloads skip before history, config or outbound HTTP', async () => {
   const ctx = harness();
   for (const bad of [
-    { email: 'customer@example.org', created_at: stamp, updated_at: '2026-01-02 12:00:00' },
-    { email: 'not-an-email', created_at: stamp, updated_at: stamp },
-    { created_at: stamp, updated_at: stamp },
-    { email: 'customer@example.org', updated_at: stamp },
-    { email: 'customer@example.org', created_at: 'not-a-date', updated_at: 'not-a-date' },
+    value({ updated_at: '2026-01-02 12:00:00' }),
+    value({ updated_at: '2025-12-31 12:00:00' }),
+    value({ email: 'not-an-email' }),
+    value({ email: undefined }),
+    value({ created_at: undefined }),
+    value({ created_at: 'not-a-date', updated_at: 'not-a-date' }),
+    value({ entity_id: undefined }),
+    value({ entity_id: '0' }),
+    value({ entity_id: { $ne: null } }),
   ]) assert.deepEqual(await ctx.main(event(bad)), { statusCode: 200, body: { skipped: true } });
   assert.equal(ctx.reads, 0);
   assert.equal(ctx.calls.length, 0);
+  assert.equal(ctx.store.collection.docs.length, 0);
 });
 
 test('malformed config URL falls back to original default', async () => {
   for (const malformed of ['not-a-url', 'http://insecure.example/', 'https://user:password@example.org/']) {
-    const ctx = harness(malformed);
+    const ctx = harness({ configValue: malformed });
     assert.equal((await ctx.main(event())).body.capture_id, 'cap-42');
     assert.equal(ctx.calls[0].url, DEFAULT_CAPTURE_URL);
   }
 });
 
-test('config failure returns 500, outbound failure returns 502 without leaking customer email', async () => {
-  const broken = createMain({ init: async () => { throw new Error('secret'); }, logger });
+test('missing secret, history outage, config failure and outbound failure fail safely without logging email', async () => {
+  const logged = [];
+  const logger = { error: (e) => logged.push(JSON.stringify(e)), warn: (e) => logged.push(JSON.stringify(e)) };
+  const noSecret = harness({ logger });
+  assert.deepEqual(await noSecret.main({ data: { value: value() } }), { statusCode: 500, body: { error: 'configuration_error' } });
+
+  const down = harness({ store: fakeHistory({ failOpen: true }), logger });
+  assert.deepEqual(await down.main(event()), { statusCode: 500, body: { error: 'history_unavailable' } });
+  assert.equal(down.calls.length, 0, 'fail closed: no welcome without history');
+
+  const store = fakeHistory();
+  const broken = createMain({ init: async () => { throw new Error('secret'); }, history: store.open, logger });
   assert.deepEqual(await broken(event()), { statusCode: 500, body: { error: 'configuration_error' } });
-  const failing = createMain({ init: async () => {}, read: async () => ({ config: null }), selector: () => ({}), notify: async () => { throw new Error('external failure'); }, logger });
+  assert.equal(store.collection.docs[0].error_category, 'config');
+
+  const failing = createMain({ init: async () => {}, read: async () => ({ config: null }), selector: () => ({}), notify: async () => { throw new Error('external failure'); }, history: fakeHistory().open, logger });
   assert.deepEqual(await failing(event()), { statusCode: 502, body: { error: 'notification_failed' } });
+  assert.ok(logged.every((line) => !line.includes(EMAIL)), 'email never logged');
+});
+
+test('toIsoUtc normalises Commerce timestamps', () => {
+  assert.equal(toIsoUtc('2026-01-01 12:00:00'), '2026-01-01T12:00:00.000Z');
+  assert.equal(toIsoUtc('2026-01-01T12:00:00Z'), '2026-01-01T12:00:00.000Z');
+  assert.equal(toIsoUtc('nope'), null);
 });
