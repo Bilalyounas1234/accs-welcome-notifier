@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Secrets and generated credentials - never commit
+.env
+.env.*
+!.env.example
+.aio
+.aio.*
+workspace.json
+*-workspace.json
+*.pem
+*.key
+console.json
+.aws.tmp.creds.json
