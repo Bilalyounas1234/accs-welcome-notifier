@@ -1,4 +1,4 @@
-name: AIO App CI
+name: Deploy to Stage
 
 # Hardened from `aio app add ci`. See docs/CI-HARDENING-PLAN.md.
 # Deploys only through `stage-deploy`, which requires reviewer approval in GitHub settings.

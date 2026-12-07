@@ -1,4 +1,4 @@
-name: AIO App CI
+name: PR checks
 
 # Hardened from `aio app add ci`. See docs/CI-HARDENING-PLAN.md.
 # Never use pull_request_target here: it would run contributor code with secrets.
