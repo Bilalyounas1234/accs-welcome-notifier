@@ -42,5 +42,5 @@ Lab 10: populate `stage` and `stage-deploy` only. `production` is created with r
 
 | Environment | Credential owner | Created | Rotate by | Revoke |
 |---|---|---|---|---|
-| stage / stage-deploy | _repo owner_ | _date_ | +90 days | Developer Console → Stage → OAuth S2S → delete secret, then update both environments |
-| production | _release owner (different person)_ | _date_ | +90 days | same, in the Production workspace |
+| stage / stage-deploy | Bilalyounas1234 | 2026-12-07 | 2027-03-07 | Developer Console → Customer Welcome Notifier → Stage → OAuth Server-to-Server → generate a new client secret, run `node scripts/set-github-secrets.mjs`, then delete the old secret |
+| production | Unassigned: name a release owner (not the Stage owner) before the first release | Environment 2026-12-07; no secrets yet | 90 days after first populated | Same, in the Production workspace; reviewers on `production` are set separately |
