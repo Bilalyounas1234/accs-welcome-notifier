@@ -1,0 +1,51 @@
+{
+  "businessConfig": {
+    "schema": [
+      {
+        "default": "https://aisenseapi.com/services/v1/webhook_capture",
+        "description": "Base URL for creating welcome-notification capture sessions.",
+        "label": "AiSense Webhook Capture URL",
+        "name": "aisenseWebhookCaptureUrl",
+        "type": "url"
+      }
+    ]
+  },
+  "eventing": {
+    "commerce": [
+      {
+        "events": [
+          {
+            "description": "After customer creation or update is committed, the handler filters updates.",
+            "fields": [
+              {
+                "name": "email"
+              },
+              {
+                "name": "created_at"
+              },
+              {
+                "name": "updated_at"
+              }
+            ],
+            "label": "Customer Saved",
+            "name": "observer.customer_save_commit_after",
+            "runtimeActions": [
+              "customer-notifications/welcome-notifier"
+            ]
+          }
+        ],
+        "provider": {
+          "description": "Receives committed Commerce customer changes for welcome notifications.",
+          "label": "Customer Welcome Events"
+        }
+      }
+    ]
+  },
+  "metadata": {
+    "description": "Notifies an external welcome service with the customer's email and creation timestamp whenever a genuinely new Commerce customer account is created.",
+    "displayName": "Customer Welcome Notifier",
+    "id": "customer-welcome-notifier",
+    "upgradeMode": "manual",
+    "version": "1.1.0"
+  }
+}
