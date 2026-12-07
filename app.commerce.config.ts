@@ -5,7 +5,7 @@ export default defineConfig({
     id: "customer-welcome-notifier",
     displayName: "Customer Welcome Notifier",
     description: "Notifies an external welcome service with the customer's email and creation timestamp whenever a genuinely new Commerce customer account is created.",
-    version: "1.1.0",
+    version: "1.2.0",
   },
   eventing: {
     commerce: [{
