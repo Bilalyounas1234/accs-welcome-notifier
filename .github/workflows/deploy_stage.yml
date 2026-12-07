@@ -164,4 +164,7 @@ jobs:
         with:
           os: ubuntu-latest
           command: deploy
-          noPublish: true
+          # Publish = register this workspace's extension points (commerce/backend-ui/2 menu + view,
+          # extensibility/1, configuration/1) with the Console. Without it the Admin UI SDK never sees
+          # the menu. Only the Production workspace creates an Exchange submission.
+          noPublish: false
