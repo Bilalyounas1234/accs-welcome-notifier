@@ -61,8 +61,10 @@ export async function notifyWelcome({ baseUrl, email, created_at }, options = {}
     } catch (error) {
       throw new CaptureError('validate_capture_session', null, error);
     }
+    // The email follows update_url, so it must stay on the approved capture service's origin.
     if ((typeof captureId !== 'string' && typeof captureId !== 'number') || !String(captureId) ||
-        updateUrl.protocol !== 'https:' || updateUrl.username || updateUrl.password) {
+        updateUrl.protocol !== 'https:' || updateUrl.username || updateUrl.password ||
+        updateUrl.origin !== new URL(baseUrl).origin) {
       throw new CaptureError('validate_capture_session', null);
     }
     await postWithRetry(updateUrl.href, { email, created_at }, 'post_welcome_notification', captureId, dependencies);

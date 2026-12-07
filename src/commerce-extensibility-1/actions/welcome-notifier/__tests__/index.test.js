@@ -23,7 +23,7 @@ function harness({ configValue, store = fakeHistory(), notify, logger = silent }
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
     return calls.length % 2 === 1
-      ? { ok: true, json: async () => ({ capture_id: 'cap-42', update_url: 'https://example.org/updates/42' }) }
+      ? { ok: true, json: async () => ({ capture_id: 'cap-42', update_url: `${new URL(url).origin}/updates/42` }) }
       : { ok: true };
   };
   const main = createMain({
@@ -38,7 +38,7 @@ test('new customer is notified and recorded as delivered without PII', async () 
   const ctx = harness();
   assert.deepEqual(await ctx.main(event()), { statusCode: 200, body: { capture_id: 'cap-42' } });
   assert.equal(ctx.calls[0].url, DEFAULT_CAPTURE_URL);
-  assert.equal(ctx.calls[1].url, 'https://example.org/updates/42');
+  assert.equal(ctx.calls[1].url, 'https://aisenseapi.com/updates/42');
   assert.deepEqual(JSON.parse(ctx.calls[1].options.body), { email: EMAIL, created_at: stamp });
   const [doc] = ctx.store.collection.docs;
   assert.equal(doc.status, 'delivered');

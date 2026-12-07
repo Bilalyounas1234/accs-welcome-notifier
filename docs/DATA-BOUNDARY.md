@@ -40,12 +40,12 @@ Database Storage, fixtures or logs.
 | Area | Finding | Status |
 |---|---|---|
 | Logs | Only `operation`, `statusCode`, `errorType`, `attempt`, `capture_id`. No email, no payload. | OK |
-| Persistence | None. | OK (nothing to leak), but no idempotency |
+| Persistence | Delivery history in Database Storage: HMAC customer key, attempt ID, status, times, capture ID, bounded error category. No email or raw ID (tested). | **Fixed** (bfc12a7) |
 | Test fixtures | Only `@example.org` addresses. | OK |
 | Secrets | Only `$AIO_COMMERCE_AUTH_IMS_*` placeholders in `ext.config.yaml`. | OK |
-| Outbound host | `update_url` comes from the external response and may be **any https host**. The email follows it. | **Fix**: require the same origin as the capture URL |
-| Config URL | Any https host an admin sets is accepted. | **Fix/decide**: allowlist the approved welcome-service host |
-| New-customer detection | `created_at === updated_at` is fragile. One Admin save produced 2 events about 1 s apart; the first was skipped only by luck of timestamps. | **Fix**: dedupe on the customer key, not timestamps |
+| Outbound host | `update_url` must have the same origin as the capture URL, or the email is never sent (tested). | **Fixed** |
+| Config URL | Any https host an admin sets is accepted (App Management config, Admin-only). | **Open decision**: allowlist the approved welcome-service host before production |
+| New-customer detection | 60 s created/updated window + unique attempt ID from `entity_id` + `created_at`. Double save and redelivery send one welcome (tested). | **Fixed** |
 
 ## Invocable surface
 
@@ -63,3 +63,14 @@ Database Storage, fixtures or logs.
 
 Rule: before notifying, look up the customer key. If it is already `sent`, return `{ skipped: true, reason: "duplicate" }`
 with 200, so I/O Events does not redeliver.
+
+## State vs Database Storage
+
+The app uses **no State** today. History lives only in Database Storage, so there is no second copy to drift.
+If a State record is added later (e.g. last-run marker), it must never be the source of truth for "already welcomed".
+
+## Verification (Page 6)
+
+- `npm test`: 32 tests covering detection, config fallback, validation, duplicates, retry, timeout/4xx, deterministic IDs,
+  index setup, pagination cursors, empty history, DB failures (explicit 500, never empty), Admin UI request validation.
+- `npm run scan:secrets`: tracked files + full history for keys, IMS secrets/tokens, env literals and non-example emails.

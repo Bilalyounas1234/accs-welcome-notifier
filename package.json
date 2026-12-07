@@ -30,7 +30,8 @@
     "typecheck": "npm run typecheck:actions && npm run typecheck:web-src",
     "test": "node --test \"src/**/__tests__/*.test.js\"",
     "postinstall": "npx aio-commerce-lib-app hooks postinstall",
-    "typecheck:web-src": "tsc --noEmit -p src/commerce-backend-ui-2/web-src/tsconfig.json"
+    "typecheck:web-src": "tsc --noEmit -p src/commerce-backend-ui-2/web-src/tsconfig.json",
+    "scan:secrets": "bash scripts/secret-scan.sh"
   },
   "imports": {
     "#app.commerce.config": "./src/commerce-extensibility-1/.generated/app.commerce.config.js",

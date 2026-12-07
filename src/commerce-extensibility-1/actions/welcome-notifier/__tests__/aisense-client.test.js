@@ -47,3 +47,36 @@ test('session failure never posts update, and invalid session fails closed', asy
   assert.equal(calls, 3);
   await assert.rejects(notifyWelcome(payload, { fetchImpl: async () => ({ ok: true, json: async () => ({ capture_id: 'x', update_url: 'http://unsafe.example/' }) }), logger }), { operation: 'validate_capture_session' });
 });
+
+test('update_url on another origin is rejected before the email is sent', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return { ok: true, json: async () => ({ capture_id: 'c1', update_url: 'https://attacker.example/collect' }) };
+  };
+  await assert.rejects(
+    notifyWelcome({ baseUrl: 'https://aisenseapi.com/services/v1/webhook_capture', email: 'customer@example.org', created_at: 't' }, { fetchImpl, sleep: async () => {}, logger: { warn() {}, error() {} } }),
+    (error) => error.operation === 'validate_capture_session',
+  );
+  assert.deepEqual(calls, ['https://aisenseapi.com/services/v1/webhook_capture'], 'email never posted');
+});
+
+test('upstream timeout is retried then reported as a bounded failure', async () => {
+  let attempts = 0;
+  const fetchImpl = async () => { attempts++; throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); };
+  await assert.rejects(
+    notifyWelcome({ baseUrl: 'https://aisenseapi.com/x', email: 'customer@example.org', created_at: 't' }, { fetchImpl, sleep: async () => {}, logger: { warn() {}, error() {} } }),
+    (error) => error.name === 'CaptureError',
+  );
+  assert.equal(attempts, 3);
+});
+
+test('upstream 4xx rejection is not retried', async () => {
+  let attempts = 0;
+  const fetchImpl = async () => { attempts++; return { ok: false, status: 422 }; };
+  await assert.rejects(
+    notifyWelcome({ baseUrl: 'https://aisenseapi.com/x', email: 'customer@example.org', created_at: 't' }, { fetchImpl, sleep: async () => {}, logger: { warn() {}, error() {} } }),
+    (error) => error.statusCode === 422,
+  );
+  assert.equal(attempts, 1);
+});

@@ -1,10 +1,13 @@
 /** In-memory stand-in for an aio-lib-db collection with a unique attempt_id index. */
 export function fakeHistory({ failOpen = false, failInsert = null } = {}) {
   const docs = [];
-  const matches = (doc, filter) => Object.entries(filter).every(([k, v]) => doc[k] === v);
+  const matches = (doc, filter) => Object.entries(filter).every(([k, v]) => (v && typeof v === 'object' && '$lt' in v ? doc[k] < v.$lt : doc[k] === v));
   const dupError = () => Object.assign(new Error('E11000 duplicate key error'), { name: 'DbError', httpStatusCode: 409 });
+  const indexes = [];
   const collection = {
     docs,
+    indexes,
+    async createIndex(spec, options = {}) { indexes.push({ spec, options }); return Object.keys(spec).join('_'); },
     async insertOne(doc) {
       if (failInsert) throw failInsert;
       if (docs.some((d) => d.attempt_id === doc.attempt_id)) throw dupError();
