@@ -1,5 +1,8 @@
-/** In-memory stand-in for an aio-lib-db collection with a unique attempt_id index. */
-export function fakeHistory({ failOpen = false, failInsert = null } = {}) {
+/**
+ * In-memory stand-in for an aio-lib-db collection. Like the real database, attempt_id is only
+ * unique once a unique index on it has been created (pass uniqueIndex: true to start with one).
+ */
+export function fakeHistory({ failOpen = false, failInsert = null, failIndex = null, uniqueIndex = false } = {}) {
   const docs = [];
   const matches = (doc, filter) => Object.entries(filter).every(([k, v]) => (v && typeof v === 'object' && '$lt' in v ? doc[k] < v.$lt : doc[k] === v));
   const dupError = () => Object.assign(new Error('E11000 duplicate key error'), { name: 'DbError', httpStatusCode: 409 });
@@ -7,10 +10,15 @@ export function fakeHistory({ failOpen = false, failInsert = null } = {}) {
   const collection = {
     docs,
     indexes,
-    async createIndex(spec, options = {}) { indexes.push({ spec, options }); return Object.keys(spec).join('_'); },
+    async createIndex(spec, options = {}) {
+      if (failIndex) throw failIndex;
+      indexes.push({ spec, options });
+      return Object.keys(spec).join('_');
+    },
     async insertOne(doc) {
       if (failInsert) throw failInsert;
-      if (docs.some((d) => d.attempt_id === doc.attempt_id)) throw dupError();
+      const unique = uniqueIndex || indexes.some((i) => i.options.unique && 'attempt_id' in i.spec);
+      if (unique && docs.some((d) => d.attempt_id === doc.attempt_id)) throw dupError();
       docs.push({ ...doc });
       return { insertedId: docs.length };
     },
