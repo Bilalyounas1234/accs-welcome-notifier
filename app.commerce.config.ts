@@ -6,6 +6,8 @@ export default defineConfig({
     displayName: "Customer Welcome Notifier",
     description: "Notifies an external welcome service with the customer's email and creation timestamp whenever a genuinely new Commerce customer account is created.",
     version: "1.2.0",
+    // auto: the post-app-deploy hook applies the upgrade plan; App Management has no control to run a manual plan.
+    upgradeMode: "auto",
   },
   eventing: {
     commerce: [{
