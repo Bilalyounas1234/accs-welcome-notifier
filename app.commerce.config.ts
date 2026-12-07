@@ -17,10 +17,24 @@ export default defineConfig({
         name: "observer.customer_save_commit_after",
         label: "Customer Saved",
         description: "After customer creation or update is committed, the handler filters updates.",
-        fields: [{ name: "email" }, { name: "created_at" }, { name: "updated_at" }],
+        fields: [{ name: "entity_id" }, { name: "email" }, { name: "created_at" }, { name: "updated_at" }],
         runtimeActions: ["customer-notifications/welcome-notifier"],
       }],
     }],
+  },
+  adminUi: {
+    acl: [{
+      id: "welcome_history",
+      label: "Welcome Delivery History",
+    }],
+    menu: {
+      id: "CustomerWelcomeNotifier::welcome_history",
+      label: "Welcome Delivery History",
+      description: "Read-only history of welcome notifications per customer.",
+      pageTitle: "Welcome Delivery History",
+      parentMenu: "customers",
+      aclProtected: true,
+    },
   },
   businessConfig: {
     schema: [{
